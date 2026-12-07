@@ -22,12 +22,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      
       - name: Download APK from Google Drive
         run: |
-          python -m pip install gdown
+          python -m pip install --upgrade gdown
           mkdir -p app
-          gdown --id 1YZA1SxpuuOqmFOKYQb03ratG5t5gDjZr -O app/songhubapp.apk
+          gdown "https://drive.google.com/uc?id=1YZA1SxpuuOqmFOKYQb03ratG5t5gDjZr" -O app/songhubapp.apk
           test -s app/songhubapp.apk
+          ls -lh app/songhubapp.apk
+
 
       - name: Download JADX
         run: |
@@ -63,3 +66,4 @@ jobs:
           name: songhubapp-decompiled-source
           path: songhubapp-decompiled-source.zip
           retention-days: 7
+          
