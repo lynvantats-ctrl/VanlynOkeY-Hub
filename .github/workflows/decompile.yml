@@ -1,1 +1,71 @@
+name: Decompile SongHub APK
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/songhubapp.apk"
+      - ".github/workflows/decompile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Check APK file
+        run: |
+          test -f app/songhubapp.apk || {
+            echo "ERROR: app/songhubapp.apk was not found."
+            echo "Upload the APK to the app folder in the repository."
+            exit 1
+          }
+
+      - name: Download JADX
+        run: |
+          wget -q https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -O /tmp/jadx.zip
+          mkdir -p /tmp/jadx
+          unzip -q /tmp/jadx.zip -d /tmp/jadx
+          chmod +x /tmp/jadx/bin/jadx
+
+      - name: Download Apktool
+        run: |
+          wget -q https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -O /tmp/apktool.jar
+
+      - name: Decompile Java/Kotlin-readable sources with JADX
+        run: |
+          mkdir -p decoded
+          /tmp/jadx/bin/jadx --show-bad-code -d decoded/jadx app/songhubapp.apk
+
+      - name: Decode resources and manifest with Apktool
+        run: |
+          java -jar /tmp/apktool.jar d -f app/songhubapp.apk -o decoded/apktool
+
+      - name: Package decoded source
+        if: always()
+        run: |
+          if [ -d decoded ]; then
+            zip -qr songhubapp-decompiled-source.zip decoded
+          fi
+
+      - name: Upload decoded source artifact
+        if: always() && hashFiles('songhubapp-decompiled-source.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: songhubapp-decompiled-source
+          path: songhubapp-decompiled-source.zip
+          if-no-files-found: error
+          retention-days: 7
+          
