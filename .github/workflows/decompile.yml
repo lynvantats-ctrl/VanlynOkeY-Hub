@@ -1,7 +1,6 @@
-
 name: Decompile SongHub APK from Google Drive
 
-"on":
+on:
   workflow_dispatch:
 
 permissions:
@@ -10,7 +9,7 @@ permissions:
 jobs:
   decompile:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -22,41 +21,45 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      
       - name: Download APK from Google Drive
         run: |
           python -m pip install --upgrade gdown
-          mkdir -p app
+          mkdir -p app decoded
           gdown "https://drive.google.com/uc?id=1YZA1SxpuuOqmFOKYQb03ratG5t5gDjZr" -O app/songhubapp.apk
           test -s app/songhubapp.apk
+          file app/songhubapp.apk
           ls -lh app/songhubapp.apk
 
-
-      - name: Decompile with JADX
-        continue-on-error: true
+      - name: Download and install JADX
         run: |
-          mkdir -p decoded
-          /tmp/jadx/bin/jadx --show-bad-code -d decoded/jadx app/songhubapp.apk || echo "JADX had some decoding errors. Keeping recovered files."
+          wget -q https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -O /tmp/jadx.zip
+          mkdir -p /opt/jadx
+          unzip -q /tmp/jadx.zip -d /opt/jadx
+          chmod +x /opt/jadx/bin/jadx
+          /opt/jadx/bin/jadx --version
 
       - name: Download Apktool
         run: |
           wget -q https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -O /tmp/apktool.jar
+          test -s /tmp/apktool.jar
 
       - name: Decompile with JADX
+        continue-on-error: true
         run: |
-          mkdir -p decoded
-          /tmp/jadx/bin/jadx --show-bad-code -d decoded/jadx app/songhubapp.apk
+          mkdir -p decoded/jadx
+          /opt/jadx/bin/jadx --show-bad-code -d decoded/jadx app/songhubapp.apk || echo "JADX reported decoding errors; retaining recovered files."
 
       - name: Decode with Apktool
-        if: always()
         run: |
           java -jar /tmp/apktool.jar d -f app/songhubapp.apk -o decoded/apktool
+
       - name: Package source
         if: always()
         run: |
           if [ -d decoded ]; then
             zip -qr songhubapp-decompiled-source.zip decoded
           fi
+          ls -lh songhubapp-decompiled-source.zip
 
       - name: Upload source artifact
         if: always() && hashFiles('songhubapp-decompiled-source.zip') != ''
