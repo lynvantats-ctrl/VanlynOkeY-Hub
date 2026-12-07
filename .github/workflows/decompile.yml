@@ -32,12 +32,11 @@ jobs:
           ls -lh app/songhubapp.apk
 
 
-      - name: Download JADX
+      - name: Decompile with JADX
+        continue-on-error: true
         run: |
-          wget -q https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -O /tmp/jadx.zip
-          mkdir -p /tmp/jadx
-          unzip -q /tmp/jadx.zip -d /tmp/jadx
-          chmod +x /tmp/jadx/bin/jadx
+          mkdir -p decoded
+          /tmp/jadx/bin/jadx --show-bad-code -d decoded/jadx app/songhubapp.apk || echo "JADX had some decoding errors. Keeping recovered files."
 
       - name: Download Apktool
         run: |
@@ -49,9 +48,9 @@ jobs:
           /tmp/jadx/bin/jadx --show-bad-code -d decoded/jadx app/songhubapp.apk
 
       - name: Decode with Apktool
+        if: always()
         run: |
           java -jar /tmp/apktool.jar d -f app/songhubapp.apk -o decoded/apktool
-
       - name: Package source
         if: always()
         run: |
